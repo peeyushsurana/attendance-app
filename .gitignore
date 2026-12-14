@@ -1,0 +1,4 @@
+# Backups and slips contain staff personal data
+*.json
+*.pdf
+*.csv

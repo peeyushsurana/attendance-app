@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff Attendance & Salary</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --ink:#1c2230; --muted:#6b7385; --line:#e3e6ec; --brand:#2f5bea;
+    --P:#1f9d55; --H:#e0a100; --PL:#2f7fd8; --UL:#d64545; --off:#f0f1f4;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;position:sticky;top:0;z-index:20}
+  h1{font-size:18px;margin:0 8px 0 0}
+  [hidden]{display:none!important}
+  .bday{background:#fff0f6;border:1px solid #f3c1d8;padding:8px 12px;border-radius:8px;margin-bottom:12px}
+  .pend{color:#b45309;font-weight:600}
+  .locked .day,.locked th.dh{cursor:not-allowed}
+  .lockchip{background:#444;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap}
+  nav{display:flex;gap:4px}
+  nav button{border:0;background:none;padding:8px 14px;border-radius:8px;font:inherit;cursor:pointer;color:var(--muted);font-weight:600}
+  nav button.on{background:var(--brand);color:#fff}
+  .sp{flex:1}
+  main{padding:20px;max-width:1400px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+  button.b,label.b{border:1px solid var(--line);background:#fff;padding:7px 12px;border-radius:8px;font:inherit;cursor:pointer;display:inline-block}
+  button.b:hover,label.b:hover{background:#f3f5fa}
+  button.pri{background:var(--brand);color:#fff;border-color:var(--brand)}
+  button.pri:hover{background:#244bd0}
+  button.danger{color:var(--UL)}
+  .month{display:flex;align-items:center;gap:6px}
+  .month span{min-width:140px;text-align:center;font-weight:700}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin:0 0 12px;color:var(--muted)}
+  .chip{display:inline-block;min-width:22px;text-align:center;border-radius:5px;color:#fff;font-weight:700;font-size:12px;padding:1px 5px}
+  .chip.P{background:var(--P)}.chip.H{background:var(--H)}.chip.PL{background:var(--PL)}.chip.UL{background:var(--UL)}
+  .scroll{overflow:auto;border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:separate;border-spacing:0;width:100%}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);white-space:nowrap;text-align:center}
+  th{background:#fafbfc;font-size:12px;color:var(--muted);position:sticky;top:0;z-index:2}
+  td.l,th.l{text-align:left}
+  td.name,th.name{position:sticky;left:0;background:#fff;z-index:3;text-align:left;min-width:150px;font-weight:600}
+  th.name{background:#fafbfc;z-index:4}
+  .day{width:34px;min-width:34px;padding:0;height:34px;cursor:pointer;user-select:none;font-weight:700;font-size:12px;color:#fff}
+  .day.e{background:#fff;color:#c4c9d4}
+  .day.e:hover{background:#eef1fb}
+  .day.off{background:var(--off)}
+  .day.P{background:var(--P)}.day.H{background:var(--H)}.day.PL{background:var(--PL)}.day.UL{background:var(--UL)}
+  th.dh{cursor:pointer;min-width:34px;padding:4px 0}
+  th.dh:hover{background:#eef1fb}
+  th.sun{color:var(--UL)}
+  .num{text-align:right;font-variant-numeric:tabular-nums}
+  .pos{color:var(--P);font-weight:600}.neg{color:var(--UL);font-weight:600}
+  .warn{background:#fff7e0;border:1px solid #f0d78c;padding:8px 12px;border-radius:8px;margin-bottom:12px}
+  .rules{color:var(--muted);font-size:13px}
+  dialog{border:0;border-radius:14px;padding:0;width:min(560px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  dialog::backdrop{background:rgba(20,25,40,.45)}
+  dialog form,.dlg{padding:20px}
+  dialog h2{margin:0 0 14px;font-size:17px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .grid .full{grid-column:1/-1}
+  label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600}
+  input,textarea,select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:#fff}
+  input:focus,textarea:focus,select:focus{outline:2px solid #b9c8fb;border-color:var(--brand)}
+  .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+  .empty{text-align:center;color:var(--muted);padding:40px 10px}
+  .stafflist td{text-align:left}
+  .tot td{font-weight:700;background:#fafbfc}
+  @media print{
+    header,.noprint,nav{display:none!important}
+    body{background:#fff}.card{border:0;padding:0}
+    main{padding:0}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Staff Attendance</h1>
+  <nav>
+    <button data-tab="att" class="on">Attendance</button>
+    <button data-tab="sal">Salary</button>
+    <button data-tab="annual">Annual report</button>
+    <button data-tab="staff">Staff</button>
+    <button data-tab="profile">Profile</button>
+  </nav>
+  <div class="sp"></div>
+  <div class="month">
+    <button class="b" id="prev">‹</button><span id="mlabel"></span><button class="b" id="next">›</button><span id="lockBadge" class="lockchip" style="min-width:0" hidden>🔒 Finalised</span>
+  </div>
+  <button class="b" id="export" title="Download a backup of all data">Backup</button>
+  <label class="b" title="Restore from a backup file">Restore<input type="file" id="import" accept=".json" hidden></label>
+</header>
+
+<main>
+  <div id="bdayBanner" class="bday noprint" hidden></div>
+  <div id="bkBanner" class="warn noprint" hidden></div>
+  <section id="tab-att"></section>
+  <section id="tab-sal" hidden></section>
+  <section id="tab-annual" hidden></section>
+  <section id="tab-staff" hidden></section>
+  <section id="tab-profile" hidden></section>
+</main>
+
+<dialog id="dStaff"><form method="dialog" id="fStaff">
+  <h2 id="dStaffTitle">Add staff</h2>
+  <div class="grid">
+    <label class="f full">Name *<input name="name" required></label>
+    <label class="f">Contact number<input name="phone" type="tel"></label>
+    <label class="f">Date of birth<input name="dob" type="date"></label>
+    <label class="f">Role / designation<input name="role"></label>
+    <label class="f">Monthly salary (₹) *<input name="salary" type="number" min="0" step="1" required></label>
+    <label class="f full" id="effWrap" hidden>New salary applies from this month (earlier months keep the old salary)<input name="effFrom" type="month"></label>
+    <label class="f">Joining date<input name="joined" type="date"></label>
+    <label class="f">Last working day (if left)<input name="leaving" type="date"></label>
+    <label class="f">Emergency contact<input name="emergency"></label>
+    <label class="f">PAN / ID number<input name="pan"></label>
+    <label class="f full">Address<textarea name="address" rows="2"></textarea></label>
+    <label class="f full">Notes (ID proof no., bank details, etc.)<textarea name="notes" rows="2"></textarea></label>
+  </div>
+  <div class="actions">
+    <button type="button" class="b" id="staffCancel">Cancel</button>
+    <button type="submit" class="b pri">Save</button>
+  </div>
+</form></dialog>
+
+<dialog id="dExtra"><form method="dialog" id="fExtra">
+  <h2 id="dExtraTitle">Incentive & bonus</h2>
+  <div class="grid">
+    <label class="f">Incentive this month (₹)<input name="inc" type="number" min="0" step="1"></label>
+    <label class="f">Diwali bonus (₹) — once a year<input name="bonus" type="number" min="0" step="1"></label>
+    <label class="f full">Note (optional)<input name="note" placeholder="e.g. sales target met"></label>
+  </div>
+  <div id="extraLocked" class="warn" style="margin-top:12px" hidden>🔒 This month is finalised. Incentive and bonus are view-only.</div>
+  <div class="actions">
+    <button type="button" class="b" id="extraCancel">Close</button>
+    <button type="submit" class="b pri" id="extraSave">Save</button>
+  </div>
+</form></dialog>
+
+<dialog id="dPay"><form method="dialog" id="fPay">
+  <h2 id="dPayTitle">Payment</h2>
+  <div id="payNote" class="warn" hidden>This month is not finalised yet. The amount may still change, so finalise the month before recording payment.</div>
+  <div class="grid">
+    <label class="f">Paid on<input name="date" type="date" required></label>
+    <label class="f">Paid by<select name="mode"><option>Cash</option><option>UPI</option><option>Bank transfer</option><option>Cheque</option><option>Other</option></select></label>
+    <label class="f full">Amount paid (₹) — enter less than net payable for a part payment<input name="amount" type="number" min="0" step="1" required></label>
+  </div>
+  <div class="actions">
+    <button type="button" class="b" id="payCancel">Cancel</button>
+    <button type="button" class="b danger" id="payClear">Mark as unpaid</button>
+    <button type="submit" class="b pri">Save</button>
+  </div>
+</form></dialog>
+
+<dialog id="dSlip"style="width:min(760px,96vw)"><div class="dlg">
+  <h2 id="dSlipTitle">Salary slip</h2>
+  <div class="rules" style="margin-bottom:10px">Shop name, logo and signature come from the <b>Profile</b> tab.</div>
+  <div id="slipPreview" style="max-height:62vh;overflow:auto;background:#eef0f4;padding:12px;border-radius:8px"></div>
+  <div id="slipFile" class="rules" style="margin-top:8px"></div>
+  <div class="actions">
+    <button type="button" class="b" id="slipClose">Close</button>
+    <button type="button" class="b" id="slipPrint">Print</button>
+    <button type="button" class="b pri" id="slipDownload">Download PDF</button>
+  </div>
+</div></dialog>
+
+<dialog id="dAdv"><div class="dlg">
+  <h2 id="dAdvTitle">Advances</h2>
+  <div id="advList"></div>
+  <form id="fAdv" class="grid" style="margin-top:14px">
+    <label class="f">Date<input name="date" type="date" required></label>
+    <label class="f">Amount (₹)<input name="amount" type="number" min="1" step="1" required></label>
+    <label class="f full">Note (optional)<input name="note"></label>
+    <div class="full actions" style="margin-top:0">
+      <button type="button" class="b" id="advClose">Close</button>
+      <button type="submit" class="b pri">Add advance</button>
+    </div>
+  </form>
+</div></dialog>
+
+<script>
+'use strict';
+const KEY='attendance-app-v1';
+const CODES=[null,'P','H','PL','UL'];
+const LABEL={P:'Present',H:'Half day',PL:'Paid leave (weekly off)',UL:'Unpaid leave'};
+const FREE_LEAVES=4;
+
+let db=load();
+let cur=new Date(); cur=new Date(cur.getFullYear(),cur.getMonth(),1);
+let tab='att';
+
+function load(){
+  let d=null;
+  try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  if(!(d&&d.staff))d={staff:[],att:{},adv:[],settings:{dedRound:'nearest'}};
+  d.final=d.final||{}; d.adv=d.adv||[]; d.extra=d.extra||{}; d.pay=d.pay||{}; d.settings=d.settings||{dedRound:'nearest'};
+  return d;
+}
+function save(){localStorage.setItem(KEY,JSON.stringify(db))}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const pad=n=>String(n).padStart(2,'0');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const ymd=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+const daysIn=()=>new Date(cur.getFullYear(),cur.getMonth()+1,0).getDate();
+const mkey=()=>`${cur.getFullYear()}-${pad(cur.getMonth()+1)}`;
+const ceil10=n=>Math.ceil(n/10-1e-9)*10;
+const round10=n=>Math.round(n/10)*10;
+
+/* ---------- finalised months & salary history ---------- */
+const isLocked=(ym)=>!!db.final[ym||mkey()];
+const fmtYM=ym=>{const [y,m]=ym.split('-');return MON[+m-1]+' '+y};
+// Salary applicable to a staff member in month ym ("YYYY-MM"); earlier months keep their old salary
+function salaryFor(s,ym){
+  ym=ym||mkey();
+  const h=s.salaryHist;
+  if(!h||!h.length)return s.salary;
+  let v=h[0].amount;
+  for(const e of h)if(e.from<=ym)v=e.amount;
+  return v;
+}
+function lockBanner(){
+  const f=db.final[mkey()];
+  return f?`<div class="warn noprint">🔒 This month was finalised on ${new Date(f.at).toLocaleDateString('en-IN')}. Attendance, advances, salary and slips can no longer be changed.</div>`:'';
+}
+function finaliseMonth(){
+  const ym=mkey(); if(isLocked(ym))return;
+  const now=new Date();
+  if(cur>new Date(now.getFullYear(),now.getMonth(),1)){alert('This month has not started yet, so it cannot be finalised.');return}
+  const rows={};let unm=0,n=0;
+  for(const s of db.staff){const c=rawCalc(s);rows[s.id]=c;if(c.active){unm+=c.unmarked;n++}}
+  if(!n){alert('No staff were employed this month, so there is nothing to finalise.');return}
+  let msg=`Finalise ${$('#mlabel').textContent}?\n\nAfter this, attendance, advances, salary and slips for this month can NOT be changed.`;
+  if(cur.getFullYear()===now.getFullYear()&&cur.getMonth()===now.getMonth()&&now.getDate()<daysIn())msg+=`\n\nThe month is not over yet (today is the ${now.getDate()}th).`;
+  if(unm)msg+=`\n\n${unm} day(s) are still unmarked and will count as not worked.`;
+  if(!confirm(msg))return;
+  db.final[ym]={at:new Date().toISOString(),rows};
+  save();render();
+  runBackup(false).catch(()=>{});
+}
+
+/* ---------- salary rules ---------- */
+// Which days of the current month the staff member is employed (joining / last working day)
+function range(s){
+  const D=daysIn(), y=cur.getFullYear(), m=cur.getMonth();
+  const ms=ymd(y,m,1), me=ymd(y,m,D);
+  let st=1,en=D,active=true;
+  if(s.joined){ if(s.joined>me)active=false; else if(s.joined>ms)st=+s.joined.slice(8,10); }
+  if(s.leaving){ if(s.leaving<ms)active=false; else if(s.leaving<me)en=+s.leaving.slice(8,10); }
+  if(st>en)active=false;
+  return {st,en,active,partial:active&&(st>1||en<D)};
+}
+// Results for a finalised month come from the snapshot taken at finalise time, so later edits never change them
+function calc(s){
+  const snap=db.final[mkey()];
+  if(!snap)return rawCalc(s);
+  const sr=snap.rows[s.id];
+  if(sr)return sr.total===undefined?{...sr,inc:0,bonus:0,total:sr.gross}:sr;
+  return {inc:0,bonus:0,total:0,D:daysIn(),P:0,H:0,PL:0,UL:0,marked:0,unmarked:0,active:false,partial:false,st:1,en:0,worked:0,required:0,diff:0,addRate:0,dedRate:0,adj:0,adv:0,gross:0,net:0,salary:s.salary};
+}
+function rawCalc(s){
+  const D=daysIn(), y=cur.getFullYear(), m=cur.getMonth(), r=range(s);
+  let P=0,H=0,PL=0,UL=0,marked=0;
+  for(let d=r.st;r.active&&d<=r.en;d++){
+    const c=db.att[s.id+'|'+ymd(y,m,d)];
+    if(!c)continue; marked++;
+    if(c==='P')P++; else if(c==='H')H++; else if(c==='PL')PL++; else UL++;
+  }
+  const worked=P+H*0.5;
+  const required=r.partial?(r.en-r.st+1):D-FREE_LEAVES; // days a staff must work for full salary
+  const diff=worked-required;             // +ve = extra days, -ve = short days
+  const sal=salaryFor(s), rawRate=sal/D;
+  const addRate=ceil10(rawRate);
+  const dedRate=db.settings.dedRound==='up'?ceil10(rawRate):round10(rawRate);
+  // Joined / left mid-month: salary ÷ days in month × days present, rounded to nearest ₹10
+  const adj=r.partial?round10(rawRate*worked)-sal:(diff>0?diff*addRate:diff*dedRate);
+  const adv=db.adv.filter(a=>a.staffId===s.id&&a.date.startsWith(mkey())).reduce((t,a)=>t+a.amount,0);
+  const gross=sal+adj;
+  const ex=db.extra[mkey()+'|'+s.id]||{}, inc=+ex.inc||0, bonus=+ex.bonus||0, total=gross+inc+bonus;
+  return {salary:sal,inc,bonus,total,D,P,H,PL,UL,marked,unmarked:(r.active?r.en-r.st+1:0)-marked,active:r.active,partial:r.partial,st:r.st,en:r.en,worked,required,diff,addRate,dedRate,adj,adv,gross,net:total-adv};
+}
+
+/* ---------- render ---------- */
+function render(){
+  $('#mlabel').textContent=cur.toLocaleString('en-IN',{month:'long',year:'numeric'});
+  $('#lockBadge').hidden=!isLocked();
+  renderBday();
+  for(const t of ['att','sal','annual','staff','profile'])$('#tab-'+t).hidden=t!==tab;
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  if(tab==='att')renderAtt(); else if(tab==='sal')renderSal(); else if(tab==='annual')renderAnnual(); else if(tab==='profile')renderProfile(); else renderStaff();
+}
+
+/* ---------- annual report (tax filing) ---------- */
+const ann={mode:'fy',year:null};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function calcFor(s,y,m){const save=cur;cur=new Date(y,m,1);try{return calc(s)}finally{cur=save}}
+function annualMonths(){
+  const y=ann.year, list=[];
+  if(ann.mode==='fy')for(let i=0;i<12;i++){const m=(3+i)%12;list.push({y:y+(3+i>=12?1:0),m})}
+  else for(let m=0;m<12;m++)list.push({y,m});
+  return list;
+}
+function annualLabel(){return ann.mode==='fy'?`FY ${ann.year}-${String(ann.year+1).slice(2)} (Apr ${ann.year} – Mar ${ann.year+1})`:`Calendar year ${ann.year}`}
+function annualData(){
+  const months=annualMonths();
+  const rows=db.staff.map(s=>{
+    let gross=0,base=0,inc=0,bon=0,adv=0,net=0,n=0,unm=0;
+    const per=months.map(({y,m})=>{
+      const c=calcFor(s,y,m);
+      if(!c.active||c.marked===0)return null;
+      gross+=c.total;base+=c.gross;inc+=c.inc;bon+=c.bonus;adv+=c.adv;net+=c.net;n++;unm+=c.unmarked;
+      return c;
+    });
+    return {s,per,gross,base,inc,bon,adv,net,n,unm};
+  }).filter(r=>r.n>0);
+  return {months,rows};
+}
+function renderAnnual(){
+  const today=new Date();
+  if(ann.year===null)ann.year=ann.mode==='fy'&&today.getMonth()<3?today.getFullYear()-1:today.getFullYear();
+  const keys=Object.keys(db.att).map(k=>+k.split('|')[1].slice(0,4));
+  const first=Math.min(today.getFullYear(),...keys)-(ann.mode==='fy'?1:0), last=today.getFullYear()+(ann.mode==='fy'&&today.getMonth()>=3?0:0);
+  const opts=[];for(let y=last;y>=Math.min(first,ann.year);y--)opts.push(y);
+  if(!opts.includes(ann.year))opts.push(ann.year);
+  const {months,rows}=annualData();
+  const tot=rows.reduce((t,r)=>({g:t.g+r.gross,a:t.a+r.adv,n:t.n+r.net,b:t.b+r.base,i:t.i+r.inc,o:t.o+r.bon}),{g:0,a:0,n:0,b:0,i:0,o:0});
+  const unm=rows.reduce((t,r)=>t+r.unm,0);
+  const p=prof();
+  let h=`<div class="card">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+      <b style="font-size:16px">Annual salary paid — ${esc(annualLabel())}</b><span class="sp"></span>
+      <label class="f noprint" style="flex-direction:row;align-items:center;gap:6px">Period
+        <select data-ann="mode"><option value="fy" ${ann.mode==='fy'?'selected':''}>Financial year (Apr–Mar)</option><option value="cal" ${ann.mode==='cal'?'selected':''}>Calendar year</option></select></label>
+      <label class="f noprint" style="flex-direction:row;align-items:center;gap:6px">Year
+        <select data-ann="year">${opts.map(y=>`<option value="${y}" ${y===ann.year?'selected':''}>${ann.mode==='fy'?`${y}-${String(y+1).slice(2)}`:y}</option>`).join('')}</select></label>
+      <button class="b noprint" id="annCsv">Download CSV</button>
+      <button class="b noprint" onclick="print()">Print / Save PDF</button>
+    </div>
+    ${p.name?`<div style="margin-bottom:10px"><b>${esc(p.name)}</b>${p.address?' · '+esc(p.address.replace(/\n+/g,', ')):''}</div>`:''}
+    ${unm?`<div class="warn noprint">${unm} day(s) in these months are still unmarked and counted as not worked.</div>`:''}`;
+  if(!rows.length){return $('#tab-annual').innerHTML=h+'<div class="empty">No attendance recorded in this period.</div></div>'}
+  h+=`<div class="scroll"><table><thead><tr><th class="l">Staff</th><th class="l">PAN / ID</th><th>Months</th><th>Salary</th><th>Incentive</th><th>Diwali bonus</th><th>Total paid</th><th>of which advances</th><th>Paid after advances</th></tr></thead><tbody>`;
+  for(const r of rows)h+=`<tr><td class="l"><b>${esc(r.s.name)}</b></td><td class="l">${esc(r.s.pan)||'—'}</td><td>${r.n}</td><td class="num">${inr(r.base)}</td><td class="num">${r.inc?inr(r.inc):'—'}</td><td class="num">${r.bon?inr(r.bon):'—'}</td><td class="num"><b>${inr(r.gross)}</b></td><td class="num">${r.adv?inr(r.adv):'—'}</td><td class="num">${inr(r.net)}</td></tr>`;
+  h+=`<tr class="tot"><td class="l">Total</td><td></td><td></td><td class="num">${inr(tot.b)}</td><td class="num">${tot.i?inr(tot.i):'—'}</td><td class="num">${tot.o?inr(tot.o):'—'}</td><td class="num">${inr(tot.g)}</td><td class="num">${tot.a?inr(tot.a):'—'}</td><td class="num">${inr(tot.n)}</td></tr></tbody></table></div>
+    <h4 style="margin:20px 0 8px">Month-wise salary paid</h4>
+    <div class="scroll"><table><thead><tr><th class="name">Staff</th>${months.map(x=>`<th>${MON[x.m]}<br><small>${x.y}</small></th>`).join('')}<th>Total</th></tr></thead><tbody>`;
+  for(const r of rows)h+=`<tr><td class="name">${esc(r.s.name)}</td>${r.per.map(c=>`<td class="num">${c?inr(c.total):'—'}</td>`).join('')}<td class="num"><b>${inr(r.gross)}</b></td></tr>`;
+  h+=`</tbody></table></div>
+    <p class="rules"><b>Total paid</b> is the salary for each month (after extra-day additions and short-day deductions) plus incentive and Diwali bonus, before advances are recovered. Advances taken are part of what was paid out, so they stay included in the total. Months with no attendance marked, and months before joining or after leaving, are left out. Add a PAN / ID number on each staff's profile in the Staff tab.</p></div>`;
+  $('#tab-annual').innerHTML=h;
+}
+function annualCsv(){
+  const {months,rows}=annualData();
+  const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const lines=[['Staff','PAN / ID','Months paid','Salary','Incentive','Diwali bonus','Total paid','Advances','Paid after advances',...months.map(x=>`${MON[x.m]} ${x.y}`)].map(q).join(',')];
+  for(const r of rows)lines.push([r.s.name,r.s.pan||'',r.n,r.base,r.inc,r.bon,r.gross,r.adv,r.net,...r.per.map(c=>c?c.total:'')].map(q).join(','));
+  const sum=k=>rows.reduce((t,r)=>t+r[k],0);
+  lines.push(['Total','','',sum('base'),sum('inc'),sum('bon'),sum('gross'),sum('adv'),sum('net')].map(q).join(','));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));
+  a.download=`Annual-Salary-${ann.mode==='fy'?`FY${ann.year}-${String(ann.year+1).slice(2)}`:ann.year}.csv`;a.click();
+}
+
+/* ---------- shop profile ---------- */
+function prof(){
+  const p=db.settings.profile=db.settings.profile||{name:db.settings.business||'',address:'',phone:'',logo:'',signature:''};
+  return p;
+}
+function renderProfile(){
+  const p=prof();
+  const imgBox=(key,label,hint)=>`<div>
+    <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px">${label}</div>
+    <div style="border:1px dashed var(--line);border-radius:10px;height:110px;display:flex;align-items:center;justify-content:center;background:#fff;margin-bottom:8px">
+      ${p[key]?`<img src="${p[key]}" style="max-width:90%;max-height:90px;object-fit:contain">`:`<span class="rules">${hint}</span>`}
+    </div>
+    <label class="b">${p[key]?'Replace':'Upload'}<input type="file" accept="image/*" data-img="${key}" hidden></label>
+    ${p[key]?`<button class="b danger" data-clearimg="${key}">Remove</button>`:''}
+  </div>`;
+  $('#tab-profile').innerHTML=backupCard()+`<div class="card" style="max-width:720px">
+    <b style="font-size:16px">Shop profile</b>
+    <p class="rules" style="margin-top:4px">These details appear on every salary slip. Saved automatically.</p>
+    <div class="grid">
+      <label class="f full">Shop / business name<input data-pf="name" value="${esc(p.name)}"></label>
+      <label class="f full">Address<textarea data-pf="address" rows="2">${esc(p.address)}</textarea></label>
+      <label class="f">Phone<input data-pf="phone" value="${esc(p.phone)}"></label>
+      <div></div>
+      ${imgBox('logo','Logo','No logo uploaded')}
+      ${imgBox('signature','Authorised signature','No signature uploaded')}
+    </div>
+    <p class="rules" style="margin-top:14px">Tip: use a signature photographed on plain white paper, or a PNG with a transparent background. Images are stored in this browser and included in Backups.</p>
+  </div>`;
+}
+function loadImg(file,max,cb){
+  const r=new FileReader();
+  r.onload=()=>{const im=new Image();
+    im.onload=()=>{const k=Math.min(1,max/im.width,max/im.height);
+      const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/png'))};
+    im.onerror=()=>alert('Could not read that image.');im.src=r.result};
+  r.readAsDataURL(file);
+}
+
+function renderAtt(){
+  const el=$('#tab-att'), D=daysIn(), y=cur.getFullYear(), m=cur.getMonth();
+  if(!db.staff.length){el.innerHTML='<div class="card empty">No staff yet. Go to the <b>Staff</b> tab and add your first employee.</div>';return}
+  let h=`<div class="card">${lockBanner()}<div class="legend">
+    <span>Click a cell to cycle:</span>
+    ${Object.entries(LABEL).map(([k,v])=>`<span><span class="chip ${k}">${k}</span> ${v}</span>`).join('')}
+    <span>Click a date header to mark everyone unmarked as Present that day.</span></div>
+    <div class="scroll"><table class="${isLocked()?'locked':''}"><thead><tr><th class="name">Staff</th>`;
+  for(let d=1;d<=D;d++){
+    const dow=new Date(y,m,d).getDay();
+    h+=`<th class="dh ${dow===0?'sun':''}" data-day="${d}" title="Mark all unmarked present">${d}<br><small>${'SMTWTFS'[dow]}</small></th>`;
+  }
+  h+=`<th>P</th><th>H</th><th>PL</th><th>UL</th><th>Blank</th><th></th></tr></thead><tbody>`;
+  for(const s of db.staff){
+    const c=calc(s);
+    if(isLocked()&&!c.active)continue;
+    const r=isLocked()?{st:c.st,en:c.en,active:c.active}:range(s);
+    h+=`<tr><td class="name">${esc(s.name)}${c.partial?`<br><small style="color:var(--muted);font-weight:400">part month: ${r.st}–${r.en} · no paid leave</small>`:''}</td>`;
+    for(let d=1;d<=D;d++){
+      if(!r.active||d<r.st||d>r.en){h+='<td class="day off"></td>';continue}
+      const code=db.att[s.id+'|'+ymd(y,m,d)]||'';
+      h+=`<td class="day ${code||'e'}" data-s="${s.id}" data-d="${d}">${code||'·'}</td>`;
+    }
+    h+=`<td>${c.P}</td><td>${c.H}</td><td>${c.PL}</td><td>${c.UL}</td><td>${c.unmarked}</td>
+        <td><button class="b" data-fill="${s.id}" title="Mark all blank days as Present">Fill blanks P</button></td></tr>`;
+  }
+  h+='</tbody></table></div></div>';
+  el.innerHTML=h;
+}
+
+function renderSal(){
+  const el=$('#tab-sal');
+  if(!db.staff.length){el.innerHTML='<div class="card empty">Add staff first.</div>';return}
+  const D=daysIn();
+  let rows='',tG=0,tA=0,tN=0,tS=0,unm=0,tX=0,pend=0,paidN=0,cnt=0;
+  for(const s of db.staff){
+    const c=calc(s); if(!c.active)continue; unm+=c.unmarked;
+    tS+=c.salary;tG+=c.gross;tA+=c.adv;tN+=c.net;tX+=c.inc+c.bonus;
+    const pay=db.pay[mkey()+'|'+s.id], paid=pay?+pay.amount:0;
+    if(c.net>0){cnt++;if(paid>=c.net)paidN++;pend+=Math.max(0,c.net-paid)}
+    const payCell=c.net<=0?'—':!pay?'<span class="pend">Pending</span>':paid>=c.net?`✔ Paid<br><small style="color:var(--muted)">${esc(pay.date)} · ${esc(pay.mode)}</small>`:`<span class="pend">Part paid ${inr(paid)}</span><br><small style="color:var(--muted)">Balance ${inr(c.net-paid)}</small>`;
+    const cls=c.adj>0?'pos':c.adj<0?'neg':'';
+    const dd=c.partial?'Part month':c.diff===0?'—':(c.diff>0?'+':'')+c.diff+' d';
+    rows+=`<tr>
+      <td class="l"><b>${esc(s.name)}</b><br><small style="color:var(--muted)">${esc(s.role||'')}${c.partial?` · working days ${c.st}–${c.en}`:''}</small></td>
+      <td class="num">${inr(c.salary)}</td>
+      <td>${c.P}</td><td>${c.H}</td><td>${c.PL}</td><td>${c.UL}</td>
+      <td>${c.unmarked||'—'}</td>
+      <td class="num">${c.worked} / ${c.required}</td>
+      <td class="${cls}">${dd}</td>
+      <td class="num">${c.partial?inr(c.salary/c.D):c.diff>0?inr(c.addRate):c.diff<0?inr(c.dedRate):'—'}</td>
+      <td class="num ${cls}">${c.adj>0?'+':c.adj<0?'−':''}${c.adj?inr(Math.abs(c.adj)):'—'}</td>
+      <td class="num">${inr(c.gross)}</td>
+      <td class="num">${c.inc||c.bonus?`${c.inc?'Incentive '+inr(c.inc):''}${c.inc&&c.bonus?'<br>':''}${c.bonus?'Bonus '+inr(c.bonus):''} `:''}<button class="b noprint" data-extra="${s.id}">${isLocked()?'View':(c.inc||c.bonus?'Edit':'Add')}</button></td>
+      <td class="num">${c.adv?'−'+inr(c.adv):'—'} <button class="b noprint" data-adv="${s.id}">${isLocked()?'View':'Advance'}</button></td>
+      <td class="num"><b>${inr(c.net)}</b></td>
+      <td>${payCell}${c.net>0?` <button class="b noprint" data-pay="${s.id}">${pay?'Edit':'Mark paid'}</button>`:''}</td>
+      <td class="noprint" style="white-space:nowrap"><button class="b" data-slip="${s.id}">Preview</button> <button class="b pri" data-pdf="${s.id}">Download PDF</button></td></tr>`;
+  }
+  el.innerHTML=`<div class="card">
+    ${lockBanner()}${!isLocked()&&unm?`<div class="warn noprint">${unm} day(s) are still unmarked across staff. Unmarked days count as not worked, so set them before finalising the month.</div>`:''}
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+      <b style="font-size:16px">Salary sheet — ${esc($('#mlabel').textContent)} (${D} days)</b><span class="rules">· Paid ${paidN} of ${cnt} · Pending <b>${inr(pend)}</b></span><span class="sp"></span>
+      <label class="f noprint" style="flex-direction:row;align-items:center;gap:8px">Unpaid deduction rate:
+        <select id="dedRound" ${isLocked()?'disabled':''}><option value="nearest">Nearest ₹10</option><option value="up">Round up ₹10</option></select></label>
+      ${isLocked()?`<span class="lockchip">🔒 Finalised ${new Date(db.final[mkey()].at).toLocaleDateString('en-IN')}</span>`:'<button class="b pri noprint" data-fin="1">Finalise month</button>'}
+      <button class="b noprint" data-slip="all">All salary slips</button>
+      <button class="b noprint" onclick="print()">Print sheet</button>
+    </div>
+    <div class="scroll"><table><thead><tr>
+      <th class="l">Staff</th><th>Salary</th><th>P</th><th>H</th><th>PL</th><th>UL</th><th>Blank</th>
+      <th>Worked / needed</th><th>Extra / short</th><th>Day rate</th><th>Adjustment</th><th>Salary due</th><th>Incentive / bonus</th><th>Advance taken</th><th>Net payable</th><th>Payment</th><th class="noprint">Salary slip</th>
+    </tr></thead><tbody>${rows}
+    <tr class="tot"><td class="l">Total</td><td class="num">${inr(tS)}</td><td colspan="9"></td><td class="num">${inr(tG)}</td><td class="num">${tX?'+'+inr(tX):'—'}</td><td class="num">${tA?'−'+inr(tA):'—'}</td><td class="num">${inr(tN)}</td><td></td><td class="noprint"></td></tr>
+    </tbody></table></div>
+    <p class="rules"><b>How it's calculated:</b> Each staff gets ${FREE_LEAVES} paid leaves a month, so full salary needs <i>days in month − ${FREE_LEAVES}</i> days worked (e.g. 27 of 31).
+    Present = 1 day, Half day = 0.5. Each extra day worked adds the day rate (salary ÷ days in month, rounded <b>up</b> to ₹10).
+    Each day short deducts the day rate.
+    <b>Joined or left mid-month:</b> salary ÷ days in month × days present (Half day = 0.5), rounded to the nearest ₹10; no free leaves apply. <br><b>Half day:</b> the missing half is a half-day leave. It uses the same ${FREE_LEAVES}-day free quota (so it is paid while the quota lasts); once the quota is exceeded, that half day is unpaid. <b>Incentive</b> (any month) and <b>Diwali bonus</b> are added on top. <b>Advances</b> taken in a month are deducted in that same month, with no carry forward. No PF, ESI or TDS.</p>
+  </div>`;
+  $('#dedRound').value=db.settings.dedRound;
+}
+
+function renderStaff(){
+  const el=$('#tab-staff');
+  let h=`<div class="card"><div style="display:flex;margin-bottom:12px"><b style="font-size:16px">Staff (${db.staff.length})</b><span class="sp"></span>
+    <button class="b pri" id="addStaff">+ Add staff</button></div>`;
+  if(!db.staff.length)h+='<div class="empty">No staff added yet.</div>';
+  else{
+    h+=`<div class="scroll"><table class="stafflist"><thead><tr><th class="l">Name</th><th class="l">Role</th><th class="l">Contact</th><th class="l">DOB</th><th class="l">Address</th><th>Salary</th><th class="l">Joined</th><th class="l">Left</th><th></th></tr></thead><tbody>`;
+    for(const s of db.staff)h+=`<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.role)}</td><td>${esc(s.phone)}</td><td>${esc(s.dob)}</td>
+      <td style="white-space:normal;max-width:240px">${esc(s.address)}</td><td class="num" title="${esc((s.salaryHist||[]).filter(h=>h.from!=='0000-00').map(h=>fmtYM(h.from)+': '+inr(h.amount)).join(' · '))}">${inr(s.salary)}${(s.salaryHist||[]).length>1?`<br><small style="color:var(--muted)">from ${fmtYM(s.salaryHist[s.salaryHist.length-1].from)}</small>`:''}</td><td>${esc(s.joined)}</td><td>${esc(s.leaving)}</td>
+      <td style="white-space:nowrap"><button class="b" data-edit="${s.id}">Edit</button> <button class="b danger" data-del="${s.id}">Delete</button></td></tr>`;
+    h+='</tbody></table></div>';
+  }
+  el.innerHTML=h+'</div>';
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const t=e.target;
+  if(t.dataset.tab){tab=t.dataset.tab;render();return}
+  if(t.id==='prev'||t.id==='next'){cur=new Date(cur.getFullYear(),cur.getMonth()+(t.id==='next'?1:-1),1);render();return}
+  if((t.classList.contains('day')||t.closest('th.dh')||t.dataset.fill)&&isLocked()){
+    if(!t.classList.contains('off'))alert('This month is finalised and cannot be changed.');
+    return;
+  }
+  if(t.dataset.fin){finaliseMonth();return}
+  if(t.classList.contains('day')&&!t.classList.contains('off')){
+    const k=t.dataset.s+'|'+ymd(cur.getFullYear(),cur.getMonth(),+t.dataset.d);
+    // part-month staff (joined/left mid-month) get no paid leave, so skip PL in the cycle
+    const codes=range(db.staff.find(x=>x.id===t.dataset.s)).partial?CODES.filter(c=>c!=='PL'):CODES;
+    const i=codes.indexOf(db.att[k]||null), n=codes[(i+1)%codes.length];
+    if(n)db.att[k]=n; else delete db.att[k];
+    save();renderAtt();return;
+  }
+  const th=t.closest('th.dh');
+  if(th){
+    const dn=+th.dataset.day;
+    for(const s of db.staff){const r=range(s);if(!r.active||dn<r.st||dn>r.en)continue;const k=s.id+'|'+ymd(cur.getFullYear(),cur.getMonth(),dn);if(!db.att[k])db.att[k]='P'}
+    save();renderAtt();return;
+  }
+  if(t.dataset.fill){
+    const rs=range(db.staff.find(x=>x.id===t.dataset.fill));
+    for(let d=rs.st;rs.active&&d<=rs.en;d++){const k=t.dataset.fill+'|'+ymd(cur.getFullYear(),cur.getMonth(),d);if(!db.att[k])db.att[k]='P'}
+    save();renderAtt();return;
+  }
+  if(t.id==='addStaff')openStaff();
+  if(t.dataset.edit)openStaff(t.dataset.edit);
+  if(t.dataset.del){
+    const s=db.staff.find(x=>x.id===t.dataset.del);
+    if(Object.values(db.final).some(m=>m.rows[s.id]&&m.rows[s.id].active)){alert(`${s.name} is part of a finalised month, so they can't be deleted. Set a "Last working day" on their profile instead.`);return}
+    if(confirm(`Delete ${s.name}? Their attendance and advances will also be removed. This cannot be undone.`)){
+      db.staff=db.staff.filter(x=>x!==s);
+      db.adv=db.adv.filter(a=>a.staffId!==s.id);
+      for(const o of [db.extra,db.pay])for(const k of Object.keys(o))if(k.endsWith('|'+s.id))delete o[k];
+      for(const k of Object.keys(db.att))if(k.startsWith(s.id+'|'))delete db.att[k];
+      save();render();
+    }
+  }
+  if(t.dataset.adv)openAdv(t.dataset.adv);
+  if(t.dataset.slip)openSlip(t.dataset.slip);
+  if(t.dataset.pdf){
+    const s=db.staff.find(x=>x.id===t.dataset.pdf), label=t.textContent;
+    t.disabled=true;t.textContent='Preparing…';
+    downloadSlip(s).catch(err=>alert('Could not create the PDF: '+err.message)).finally(()=>{t.disabled=false;t.textContent=label});
+  }
+  if(t.id==='slipClose')$('#dSlip').close();
+  if(t.id==='slipPrint')printSlips();
+  if(t.id==='slipDownload')downloadSlips();
+  if(t.dataset.rmadv){
+    const ra=db.adv.find(a=>a.id===t.dataset.rmadv);
+    if(ra&&isLocked(ra.date.slice(0,7))){alert('This month is finalised. Advances cannot be removed.');return}
+    db.adv=db.adv.filter(a=>a.id!==t.dataset.rmadv);save();openAdv(advFor,true);render()}
+  if(t.id==='staffCancel')$('#dStaff').close();
+  if(t.id==='advClose')$('#dAdv').close();
+});
+document.addEventListener('input',e=>{
+  if(e.target.dataset.pf){prof()[e.target.dataset.pf]=e.target.value;save()}
+});
+document.addEventListener('click',e=>{
+  const k=e.target.dataset.clearimg;
+  if(k){prof()[k]='';save();renderProfile()}
+});
+document.addEventListener('click',e=>{if(e.target.id==='annCsv')annualCsv()});
+document.addEventListener('change',e=>{
+  if(e.target.dataset.ann==='mode'){
+    const t=new Date();ann.mode=e.target.value;
+    ann.year=ann.mode==='fy'&&t.getMonth()<3?t.getFullYear()-1:t.getFullYear();renderAnnual();return;
+  }
+  if(e.target.dataset.ann==='year'){ann.year=+e.target.value;renderAnnual();return}
+  const k=e.target.dataset.img;
+  if(k&&e.target.files[0]){
+    loadImg(e.target.files[0],k==='logo'?400:500,url=>{prof()[k]=url;save();renderProfile()});
+    return;
+  }
+  if(e.target.id==='dedRound'){db.settings.dedRound=e.target.value;save();renderSal()}
+});
+
+let editing=null;
+function openStaff(id){
+  editing=id||null;
+  const f=$('#fStaff'); f.reset();
+  $('#dStaffTitle').textContent=id?'Edit staff':'Add staff';
+  if(id){const s=db.staff.find(x=>x.id===id);for(const k of ['name','phone','dob','role','salary','joined','leaving','emergency','pan','address','notes'])f.elements[k].value=s[k]??''}
+  f.elements.effFrom.value=mkey();
+  toggleEff();
+  $('#dStaff').showModal();
+}
+// Show the "applies from" month only when an existing staff member's salary is being changed
+function toggleEff(){
+  const s=editing&&db.staff.find(x=>x.id===editing);
+  $('#effWrap').hidden=!(s&&+$('#fStaff').elements.salary.value!==s.salary);
+}
+$('#fStaff').elements.salary.addEventListener('input',toggleEff);
+$('#fStaff').addEventListener('submit',e=>{
+  const f=$('#fStaff').elements, o={};
+  for(const k of ['name','phone','dob','role','joined','leaving','emergency','pan','address','notes'])o[k]=f[k].value.trim();
+  o.salary=+f.salary.value;
+  if(editing){
+    const s=db.staff.find(x=>x.id===editing);
+    if(o.salary!==s.salary){
+      // salary change: only applies from the chosen month onwards, earlier months keep the old salary
+      const eff=f.effFrom.value;
+      if(!eff){e.preventDefault();alert('Choose the month the new salary applies from.');return}
+      const lastLocked=Object.keys(db.final).sort().pop();
+      if(lastLocked&&eff<=lastLocked){e.preventDefault();alert(`${fmtYM(lastLocked)} and earlier months are finalised and cannot change. Choose a later month.`);return}
+      const h=(s.salaryHist||[{from:'0000-00',amount:s.salary}]).filter(x=>x.from!==eff);
+      h.push({from:eff,amount:o.salary});
+      h.sort((a,b)=>a.from<b.from?-1:1);
+      s.salaryHist=h;
+      o.salary=h[h.length-1].amount;
+    }
+    Object.assign(s,o);
+  } else db.staff.push({id:uid(),...o});
+  save();render();
+});
+
+let advFor=null;
+function openAdv(id,keep){
+  advFor=id;
+  const s=db.staff.find(x=>x.id===id);
+  $('#dAdvTitle').textContent=`Advances — ${s.name} (${$('#mlabel').textContent})`;
+  const list=db.adv.filter(a=>a.staffId===id&&a.date.startsWith(mkey())).sort((a,b)=>a.date.localeCompare(b.date));
+  $('#advList').innerHTML=list.length?`<table>${list.map(a=>`<tr><td class="l">${esc(a.date)}</td><td class="num">${inr(a.amount)}</td><td class="l">${esc(a.note)}</td><td>${isLocked()?'':`<button class="b danger" data-rmadv="${a.id}">Remove</button>`}</td></tr>`).join('')}
+    <tr class="tot"><td class="l">Total</td><td class="num">${inr(list.reduce((t,a)=>t+a.amount,0))}</td><td colspan="2"></td></tr></table>`
+    :'<div class="rules">No advance recorded this month.</div>';
+  $('#fAdv').hidden=isLocked();
+  if(isLocked())$('#advList').insertAdjacentHTML('beforeend','<div class="warn" style="margin-top:10px">🔒 This month is finalised. Advances are view-only.</div>');
+  if(!keep){
+    const f=$('#fAdv'); f.reset();
+    f.elements.date.min=ymd(cur.getFullYear(),cur.getMonth(),1);
+    f.elements.date.max=ymd(cur.getFullYear(),cur.getMonth(),daysIn());
+    const today=new Date(), inMonth=today.getFullYear()===cur.getFullYear()&&today.getMonth()===cur.getMonth();
+    f.elements.date.value=ymd(cur.getFullYear(),cur.getMonth(),inMonth?today.getDate():1);
+    $('#dAdv').showModal();
+  }
+}
+$('#fAdv').addEventListener('submit',e=>{
+  e.preventDefault();
+  const f=e.target.elements;
+  if(isLocked(f.date.value.slice(0,7))){alert('This month is finalised. Advances cannot be added.');return}
+  db.adv.push({id:uid(),staffId:advFor,date:f.date.value,amount:+f.amount.value,note:f.note.value.trim()});
+  save();
+  e.target.reset(); f.date.value=db.adv[db.adv.length-1].date;
+  openAdv(advFor,true);render();
+});
+
+/* ---------- salary slips (PDF, one per employee) ---------- */
+let slipIds=[], slipPages={};
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const SLIP_FONT='system-ui,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari","Nirmala UI",Arial,sans-serif';
+const loadImage=src=>new Promise(res=>{if(!src)return res(null);const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src});
+
+// File name: StaffName_Month_Year.pdf (spaces in the name become underscores)
+function slipFileName(s){
+  const nm=s.name.trim().replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,'_')||'Staff';
+  return `${nm}_${MONTHS[cur.getMonth()]}_${cur.getFullYear()}.pdf`;
+}
+
+// Draws one A4 salary slip on a canvas (portrait, 2x scale)
+async function drawSlip(s){
+  const S=2, W=827, H=1170, X0=50, X1=W-50;
+  const INK='#1c2230', MUT='#6b7385', LN='#d9dde5';
+  const cv=document.createElement('canvas');cv.width=W*S;cv.height=H*S;
+  const g=cv.getContext('2d');g.scale(S,S);
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);
+  const c=calc(s), p=prof(), mlabel=$('#mlabel').textContent;
+  const [logo,sig]=await Promise.all([loadImage(p.logo),loadImage(p.signature)]);
+  const T=(str,x,y,o={})=>{
+    g.font=`${o.b?'700':'400'} ${o.s||13}px ${SLIP_FONT}`;g.fillStyle=o.c||INK;g.textAlign=o.a||'left';g.textBaseline='alphabetic';
+    let t=String(str??'');
+    if(o.w)while(t.length>1&&g.measureText(t).width>o.w)t=t.slice(0,-2)+'…';
+    g.fillText(t,x,y);
+  };
+  const L=(x1,y1,x2,y2,w=1,col=LN)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
+  const H4=(txt,y)=>T(txt.toUpperCase(),X0,y,{b:1,s:11,c:MUT});
+
+  // header: logo, shop name, address; month on the right
+  let lx=X0;
+  if(logo){const k=Math.min(150/logo.width,64/logo.height,1);const lw=logo.width*k,lh=logo.height*k;g.drawImage(logo,X0,50,lw,lh);lx=X0+lw+14}
+  const contact=[p.address.trim().replace(/\n+/g,', '),p.phone&&'Ph: '+p.phone].filter(Boolean).join(' · ');
+  T(p.name||'',lx,76,{b:1,s:22,w:X1-lx-190});
+  if(contact)T(contact,lx,96,{s:11,c:MUT,w:X1-lx-190});
+  T(mlabel,X1,76,{b:1,s:18,a:'right'});
+  T('Salary slip',X1,96,{s:12,c:MUT,a:'right'});
+  L(X0,128,X1,128,2,INK);
+
+  // employee details
+  T('Name',X0,156,{b:1});T(s.name,X0+85,156,{w:240});
+  T('Designation',X0+400,156,{b:1});T(s.role||'—',X0+500,156,{w:227});
+  T('Contact',X0,180,{b:1});T(s.phone||'—',X0+85,180,{w:240});
+  T('Joined',X0+400,180,{b:1});T(s.joined||'—',X0+500,180,{w:227});
+
+  // attendance table
+  H4(`Attendance (${c.D} days in month)`,222);
+  const heads=['Present','Half day','Paid leave','Unpaid leave','Days worked'];
+  const vals=[c.P,c.H,c.partial?'—':c.PL,c.UL,c.worked];
+  const cw=(X1-X0)/5;
+  g.fillStyle='#f5f6f8';g.fillRect(X0,234,X1-X0,28);
+  g.strokeStyle=LN;g.lineWidth=1;g.strokeRect(X0,234,X1-X0,58);
+  for(let i=0;i<5;i++){
+    if(i)L(X0+cw*i,234,X0+cw*i,292);
+    T(heads[i],X0+cw*i+cw/2,253,{b:1,s:12,c:MUT,a:'center'});
+    T(vals[i],X0+cw*i+cw/2,278,{s:14,a:'center'});
+  }
+  L(X0,262,X1,262);
+  T(c.partial?`Part month (working days ${c.st}–${c.en}). No paid leave applicable.`:`Days off: ${c.D-c.worked} (${FREE_LEAVES} free each month; a half day counts as 0.5 off).`,X0,312,{s:11,c:MUT});
+
+  // earnings & deductions
+  const advs=db.adv.filter(a=>a.staffId===s.id&&a.date.startsWith(mkey())).sort((a,b)=>a.date.localeCompare(b.date));
+  const ex=db.extra[mkey()+'|'+s.id]||{}, pay=db.pay[mkey()+'|'+s.id];
+  const money=n=>(n<0?'− ':'')+inr(Math.abs(n));
+  const rows=[['Monthly salary',inr(c.salary)]];
+  if(c.partial)rows.push([`Part month adjustment (${c.worked} days present × ${inr(c.salary/c.D)}/day, rounded)`,(c.adj>0?'+ ':'− ')+inr(Math.abs(c.adj))]);
+  else if(c.diff>0)rows.push([`Extra days worked (${c.diff} × ${inr(c.addRate)})`,'+ '+inr(Math.abs(c.adj))]);
+  else if(c.diff<0)rows.push([`Short days (${-c.diff} × ${inr(c.dedRate)})`,'− '+inr(Math.abs(c.adj))]);
+  rows.push(['Salary due',inr(c.gross),'sub']);
+  if(c.inc)rows.push(['Incentive'+(ex.note?' — '+ex.note:''),'+ '+inr(c.inc)]);
+  if(c.bonus)rows.push(['Diwali bonus','+ '+inr(c.bonus)]);
+  if(advs.length>8)rows.push([`Advances taken (${advs.length} entries)`,'− '+inr(advs.reduce((t,a)=>t+a.amount,0))]);
+  else for(const a of advs)rows.push([`Advance taken on ${a.date}${a.note?' — '+a.note:''}`,'− '+inr(a.amount)]);
+  rows.push(['Net payable',money(c.net),'net']);
+
+  H4('Earnings & deductions',350);
+  let y=366;
+  for(const [label,amt,kind] of rows){
+    if(kind==='net'){
+      L(X0,y,X1,y,2,INK);L(X0,y+36,X1,y+36,2,INK);
+      T(label,X0+8,y+24,{b:1,s:17});T(amt,X1-8,y+24,{b:1,s:17,a:'right'});y+=36;
+    }else{
+      const b=kind==='sub';
+      T(label,X0+8,y+19,{b,w:540});T(amt,X1-8,y+19,{b,a:'right'});
+      L(X0,y+28,X1,y+28);y+=28;
+    }
+  }
+  if(pay)T(`Paid on ${pay.date} by ${pay.mode}${+pay.amount<c.net?` (part payment ${inr(+pay.amount)})`:''}`,X0+8,y+22,{s:11,c:MUT});
+
+  // signatures
+  const SY=1040;
+  if(sig){const k=Math.min(200/sig.width,56/sig.height,1);const sw=sig.width*k,sh=sig.height*k;g.drawImage(sig,X1-105-sw/2,SY-4-sh,sw,sh)}
+  L(X0,SY,X0+210,SY,1,MUT);L(X1-210,SY,X1,SY,1,MUT);
+  T('Employee signature',X0+105,SY+18,{s:11,c:MUT,a:'center'});
+  T('Authorised signature'+(p.name?' — '+p.name:''),X1-105,SY+18,{s:11,c:MUT,a:'center',w:210});
+  return cv;
+}
+
+// Wraps a JPEG image in a single-page A4 PDF
+function jpegToPdf(dataUrl,w,h){
+  const bin=atob(dataUrl.split(',')[1]), jpg=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)jpg[i]=bin.charCodeAt(i);
+  const enc=new TextEncoder(), parts=[], offs=[]; let len=0;
+  const add=b=>{const u=typeof b==='string'?enc.encode(b):b;parts.push(u);len+=u.length};
+  const obj=(n,body)=>{offs[n]=len;add(`${n} 0 obj\n`);body();add('\nendobj\n')};
+  add('%PDF-1.4\n');
+  obj(1,()=>add('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2,()=>add('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
+  obj(3,()=>add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>'));
+  obj(4,()=>{add(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);add(jpg);add('\nendstream')});
+  const cs='q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
+  obj(5,()=>add(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+  const xr=len;
+  add('xref\n0 6\n0000000000 65535 f \n');
+  for(let n=1;n<=5;n++)add(String(offs[n]).padStart(10,'0')+' 00000 n \n');
+  add(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);
+  const out=new Uint8Array(len);let o=0;for(const u of parts){out.set(u,o);o+=u.length}
+  return new Blob([out],{type:'application/pdf'});
+}
+
+async function downloadSlip(s){
+  const cv=await drawSlip(s);
+  const blob=jpegToPdf(cv.toDataURL('image/jpeg',0.92),cv.width,cv.height);
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=slipFileName(s);
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),15000);
+}
+async function downloadSlips(){
+  const btn=$('#slipDownload');btn.disabled=true;
+  try{
+    for(const id of slipIds){
+      const s=db.staff.find(x=>x.id===id);if(!s)continue;
+      await downloadSlip(s);
+      await new Promise(r=>setTimeout(r,500));
+    }
+  }finally{btn.disabled=false}
+}
+function printSlips(){
+  const f=document.createElement('iframe');
+  f.style.cssText='position:fixed;width:0;height:0;border:0';
+  f.srcdoc=`<!DOCTYPE html><html><head><style>@page{size:A4;margin:0}body{margin:0}img{display:block;width:210mm;height:297mm;page-break-after:always}img:last-child{page-break-after:auto}</style></head><body>${slipIds.map(id=>`<img src="${slipPages[id]}">`).join('')}</body></html>`;
+  f.onload=()=>setTimeout(()=>{f.contentWindow.focus();f.contentWindow.print();setTimeout(()=>f.remove(),60000)},300);
+  document.body.appendChild(f);
+}
+async function openSlip(id){
+  const list=id==='all'?db.staff.filter(s=>calc(s).active):[db.staff.find(x=>x.id===id)];
+  if(!list.length)return;
+  slipIds=list.map(s=>s.id);slipPages={};
+  $('#dSlipTitle').textContent=id==='all'?`Salary slips — ${$('#mlabel').textContent}`:`Salary slip — ${list[0].name}`;
+  $('#slipDownload').textContent=list.length>1?`Download ${list.length} PDFs (one per employee)`:'Download PDF';
+  $('#slipFile').textContent=list.length>1?'Files: '+list.map(slipFileName).slice(0,3).join(', ')+(list.length>3?', …':''):'File: '+slipFileName(list[0]);
+  $('#slipPreview').innerHTML='<div class="rules" style="padding:20px;text-align:center">Preparing…</div>';
+  $('#dSlip').showModal();
+  const mine=slipIds.join();
+  for(const s of list)slipPages[s.id]=(await drawSlip(s)).toDataURL('image/jpeg',0.9);
+  if(slipIds.join()!==mine)return;
+  $('#slipPreview').innerHTML=list.map(s=>`<img src="${slipPages[s.id]}" alt="Salary slip ${esc(s.name)}" style="display:block;width:100%;max-width:640px;margin:0 auto 12px;border:1px solid var(--line);background:#fff">`).join('');
+}
+
+$('#export').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));
+  a.download=`attendance-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();
+};
+$('#import').onchange=e=>{
+  const f=e.target.files[0]; if(!f)return;
+  f.text().then(t=>{
+    try{const d=JSON.parse(t); if(!d.staff||!d.att)throw 0;
+      if(confirm('Replace all current data with this backup?')){db=d;db.settings=db.settings||{dedRound:'nearest'};db.adv=db.adv||[];db.final=db.final||{};save();render();bkCheck()}
+    }catch{alert('That file is not a valid backup.')}
+  });
+  e.target.value='';
+};
+
+/* ---------- incentive / bonus, payment status, birthdays ---------- */
+let extraFor=null, payFor=null;
+function openExtra(id){
+  extraFor=id;
+  const s=db.staff.find(x=>x.id===id), e=db.extra[mkey()+'|'+id]||{}, L=isLocked();
+  $('#dExtraTitle').textContent=`Incentive & bonus — ${s.name} (${$('#mlabel').textContent})`;
+  const f=$('#fExtra').elements;
+  f.inc.value=e.inc||'';f.bonus.value=e.bonus||'';f.note.value=e.note||'';
+  f.inc.disabled=f.bonus.disabled=f.note.disabled=L;
+  $('#extraSave').hidden=L;$('#extraLocked').hidden=!L;
+  $('#dExtra').showModal();
+}
+$('#fExtra').addEventListener('submit',()=>{
+  if(isLocked())return;
+  const f=$('#fExtra').elements, k=mkey()+'|'+extraFor;
+  const inc=+f.inc.value||0, bonus=+f.bonus.value||0, note=f.note.value.trim();
+  if(inc||bonus)db.extra[k]={inc,bonus,note}; else delete db.extra[k];
+  save();render();
+});
+function openPay(id){
+  payFor=id;
+  const s=db.staff.find(x=>x.id===id), c=calc(s), p=db.pay[mkey()+'|'+id], f=$('#fPay').elements;
+  $('#dPayTitle').textContent=`Payment — ${s.name} (${$('#mlabel').textContent}) · Net payable ${inr(c.net)}`;
+  f.date.value=p?p.date:todayStr();f.mode.value=p?p.mode:'Cash';f.amount.value=p?p.amount:Math.max(0,c.net);
+  $('#payClear').hidden=!p;$('#payNote').hidden=isLocked();
+  $('#dPay').showModal();
+}
+$('#fPay').addEventListener('submit',()=>{
+  const f=$('#fPay').elements;
+  db.pay[mkey()+'|'+payFor]={date:f.date.value,mode:f.mode.value,amount:+f.amount.value};
+  save();render();
+});
+document.addEventListener('click',e=>{
+  const t=e.target;
+  if(t.dataset.extra)openExtra(t.dataset.extra);
+  if(t.dataset.pay)openPay(t.dataset.pay);
+  if(t.id==='extraCancel')$('#dExtra').close();
+  if(t.id==='payCancel')$('#dPay').close();
+  if(t.id==='payClear'){delete db.pay[mkey()+'|'+payFor];save();$('#dPay').close();render()}
+});
+// Birthdays today and in the next 7 days
+function renderBday(){
+  const el=$('#bdayBanner'), now=new Date(), t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()), items=[];
+  for(const s of db.staff){
+    if(!s.dob||(s.leaving&&s.leaving<todayStr()))continue;
+    const [y,m,d]=s.dob.split('-').map(Number); if(!m||!d)continue;
+    let nb=new Date(t0.getFullYear(),m-1,d); if(nb<t0)nb=new Date(t0.getFullYear()+1,m-1,d);
+    const days=Math.round((nb-t0)/864e5); if(days>7)continue;
+    const age=nb.getFullYear()-y, when=days===0?'<b>today</b>':days===1?'<b>tomorrow</b>':`in <b>${days} days</b> (${nb.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})})`;
+    items.push({days,html:`🎂 <b>${esc(s.name)}</b>'s birthday is ${when}${age>0&&age<100?` — turns ${age}`:''}`});
+  }
+  items.sort((a,b)=>a.days-b.days);
+  el.hidden=!items.length;
+  el.innerHTML=items.map(i=>i.html).join('<br>');
+}
+
+/* ---------- automatic daily backup ---------- */
+const todayStr=()=>{const t=new Date();return ymd(t.getFullYear(),t.getMonth(),t.getDate())};
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('attendance-app',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idbGet(k){const d=await idb();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+async function idbSet(k,v){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})}
+
+function markBackup(where){
+  db.settings.lastBackup=todayStr();
+  db.settings.lastBackupAt=new Date().toISOString();
+  db.settings.lastBackupWhere=where;
+  save();renderBk();
+}
+// Writes to the chosen folder when allowed. With a user click (gesture) it may ask permission or fall back to a download.
+async function runBackup(gesture){
+  const name=`attendance-backup-${todayStr()}.json`, text=JSON.stringify(db,null,1);
+  const dir=await idbGet('dir').catch(()=>null);
+  if(dir){
+    try{
+      let p=await dir.queryPermission({mode:'readwrite'});
+      if(p!=='granted'&&gesture)p=await dir.requestPermission({mode:'readwrite'});
+      if(p==='granted'){
+        const fh=await dir.getFileHandle(name,{create:true});
+        const w=await fh.createWritable();await w.write(text);await w.close();
+        await pruneBackups(dir);
+        markBackup('folder "'+dir.name+'"');return true;
+      }
+    }catch(err){console.warn('Folder backup failed',err)}
+  }
+  if(gesture){
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click();
+    markBackup('downloaded to your Downloads folder');return true;
+  }
+  return false;
+}
+async function pruneBackups(dir){ // keep the last 30 days of our own backup files
+  const limit=new Date();limit.setDate(limit.getDate()-30);const lim=ymd(limit.getFullYear(),limit.getMonth(),limit.getDate());
+  for await(const [n] of dir.entries()){
+    const m=/^attendance-backup-(\d{4}-\d{2}-\d{2})\.json$/.exec(n);
+    if(m&&m[1]<lim)await dir.removeEntry(n).catch(()=>{});
+  }
+}
+async function bkCheck(){
+  if(db.settings.autoBackup!==false&&db.settings.lastBackup!==todayStr()){try{await runBackup(false)}catch(e){}}
+  renderBk();
+}
+function renderBk(){
+  const b=$('#bkBanner');
+  const due=db.settings.autoBackup!==false&&db.settings.lastBackup!==todayStr();
+  b.hidden=!due;if(!due)return;
+  const msg=db.settings.backupFolder?'Click to allow access to your backup folder and save it.':(window.showDirectoryPicker?'Choose a backup folder in the Profile tab for automatic backups, or download one now.':'Download today\'s backup file.');
+  b.innerHTML=`<b>Today's backup is pending.</b> ${msg} <button class="b" data-bk="now">Back up now</button>`;
+}
+function backupCard(){
+  const s=db.settings, on=s.autoBackup!==false, canDir=!!window.showDirectoryPicker;
+  const last=s.lastBackupAt?new Date(s.lastBackupAt).toLocaleString('en-IN'):'never';
+  return `<div class="card" style="max-width:720px">
+    <b style="font-size:16px">Backup</b>
+    <label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" data-bk="toggle" ${on?'checked':''}> Automatic daily backup</label>
+    <p class="rules" style="margin:4px 0">Last backup: <b>${esc(last)}</b>${s.lastBackupWhere?` — ${esc(s.lastBackupWhere)}`:''}</p>
+    <p class="rules" style="margin:4px 0 12px">Backup folder: <b>${s.backupFolder?esc(s.backupFolder):'not chosen'}</b></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${canDir?'<button class="b" data-bk="pick">Choose backup folder</button>':''}
+      <button class="b pri" data-bk="now">Back up now</button>
+    </div>
+    <p class="rules" style="margin-top:12px">${canDir
+      ?'Choose a folder (create a new one such as "Attendance Backups"; browsers don\'t allow Documents or Downloads themselves). Pick a folder inside Google Drive, OneDrive or Dropbox to also get an off-computer copy. A new file is saved once a day, the first time the app is open that day, and the last 30 days are kept. After the browser is restarted it may ask you to allow folder access once.'
+      :'This browser can\'t save to a chosen folder, so each day a banner will appear and one click downloads the backup file. Chrome or Edge can back up automatically to a folder.'}
+    Backups only happen while this page is open in the browser.</p>
+  </div>`;
+}
+document.addEventListener('click',async e=>{
+  const a=e.target.dataset.bk;
+  if(a==='pick'){
+    try{
+      const h=await showDirectoryPicker({mode:'readwrite',id:'attendance-backup'});
+      await idbSet('dir',h);db.settings.backupFolder=h.name;save();await runBackup(true);
+    }catch(err){if(err.name!=='AbortError')alert('Could not use that folder: '+err.message)}
+    if(tab==='profile')renderProfile();
+  }
+  if(a==='now'){await runBackup(true);if(tab==='profile')renderProfile()}
+});
+document.addEventListener('change',e=>{
+  if(e.target.dataset.bk==='toggle'){db.settings.autoBackup=e.target.checked;save();bkCheck()}
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)bkCheck()});
+setInterval(bkCheck,15*60*1000);
+navigator.storage&&navigator.storage.persist&&navigator.storage.persist();
+
+render();
+bkCheck();
+</script>
+</body>
+</html>
