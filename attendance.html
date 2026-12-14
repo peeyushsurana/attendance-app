@@ -49,6 +49,19 @@
   th.dh{cursor:pointer;min-width:34px;padding:4px 0}
   th.dh:hover{background:#eef1fb}
   th.sun{color:var(--UL)}
+  .thead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px;font-size:16px}
+  .trow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+  .trow>b{min-width:180px}
+  .mks{display:flex;flex-wrap:wrap;gap:6px}
+  button.mk.on,button.mk.on:hover{color:#fff;font-weight:700;border-color:transparent}
+  button.mk.on.P{background:var(--P)}button.mk.on.H{background:var(--H)}button.mk.on.PL{background:var(--PL)}button.mk.on.UL{background:var(--UL)}
+  button.mk:disabled{cursor:not-allowed;opacity:.6}
+  table.cal th,table.cal td{padding-left:3px;padding-right:3px}
+  table.cal .day,table.cal th.dh{width:28px;min-width:28px}
+  table.cal .name{min-width:130px;padding-left:8px}
+  table.cal button.b{padding:3px 8px}
+  table.cal th.tdy{background:#dfe7ff;color:var(--brand)}
+  table.cal td.tdy{box-shadow:inset 0 0 0 2px var(--brand)}
   .num{text-align:right;font-variant-numeric:tabular-nums}
   .pos{color:var(--P);font-weight:600}.neg{color:var(--UL);font-weight:600}
   .warn{background:#fff7e0;border:1px solid #f0d78c;padding:8px 12px;border-radius:8px;margin-bottom:12px}
@@ -282,7 +295,10 @@ function rawCalc(s){
 }
 
 /* ---------- render ---------- */
+// Staff are always listed alphabetically, on every screen, report and slip batch
+function sortStaff(){db.staff.sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}))}
 function render(){
+  sortStaff();
   $('#mlabel').textContent=cur.toLocaleString('en-IN',{month:'long',year:'numeric'});
   $('#lockBadge').hidden=!isLocked();
   renderBday();
@@ -401,17 +417,42 @@ function loadImg(file,max,cb){
   r.readAsDataURL(file);
 }
 
+// Attendance for today, taken from this computer's date, whichever month is being viewed below
+function todayCard(){
+  const now=new Date(), d=now.getDate(), key=todayStr();
+  const save=cur; cur=new Date(now.getFullYear(),now.getMonth(),1);
+  try{
+    const locked=isLocked();
+    const list=db.staff.map(s=>({s,r:range(s)})).filter(({r})=>r.active&&d>=r.st&&d<=r.en);
+    const done=list.filter(({s})=>db.att[s.id+'|'+key]).length;
+    const rows=list.map(({s,r})=>{
+      const code=db.att[s.id+'|'+key];
+      const btns=Object.entries(LABEL).filter(([k])=>!(r.partial&&k==='PL')||code==='PL').map(([k,v])=>
+        `<button class="b mk ${code===k?'on '+k:''}" data-mark="${k}" data-s="${s.id}" data-date="${key}" ${locked?'disabled':''}>${k==='PL'?'Paid leave':v}</button>`).join('');
+      return `<div class="trow"><b>${esc(s.name)}</b><div class="mks">${btns}</div></div>`;
+    }).join('');
+    return `<div class="card">
+      <div class="thead"><b>Today: ${now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</b>
+      <span class="rules">${done} of ${list.length} marked</span><span class="sp"></span>
+      ${!locked&&done<list.length?`<button class="b pri" data-markall="${key}">Mark the rest Present</button>`:''}</div>
+      ${locked?'<div class="warn">🔒 This month is finalised. Attendance can no longer be changed.</div>':''}
+      ${rows||'<div class="rules">No staff are employed today.</div>'}
+    </div>`;
+  }finally{cur=save}
+}
+
 function renderAtt(){
   const el=$('#tab-att'), D=daysIn(), y=cur.getFullYear(), m=cur.getMonth();
   if(!db.staff.length){el.innerHTML='<div class="card empty">No staff yet. Go to the <b>Staff</b> tab and add your first employee.</div>';return}
-  let h=`<div class="card">${lockBanner()}<div class="legend">
+  const tk=todayStr();
+  let h=`${todayCard()}<div class="card">${lockBanner()}<div style="font-size:16px;font-weight:700;margin-bottom:8px">Month calendar — ${esc($('#mlabel').textContent)}</div><div class="legend">
     <span>Click a cell to cycle:</span>
     ${Object.entries(LABEL).map(([k,v])=>`<span><span class="chip ${k}">${k}</span> ${v}</span>`).join('')}
     <span>Click a date header to mark everyone unmarked as Present that day.</span></div>
-    <div class="scroll"><table class="${isLocked()?'locked':''}"><thead><tr><th class="name">Staff</th>`;
+    <div class="scroll"><table class="cal ${isLocked()?'locked':''}"><thead><tr><th class="name">Staff</th>`;
   for(let d=1;d<=D;d++){
     const dow=new Date(y,m,d).getDay();
-    h+=`<th class="dh ${dow===0?'sun':''}" data-day="${d}" title="Mark all unmarked present">${d}<br><small>${'SMTWTFS'[dow]}</small></th>`;
+    h+=`<th class="dh ${dow===0?'sun':''} ${ymd(y,m,d)===tk?'tdy':''}" data-day="${d}" title="Mark all unmarked present">${d}<br><small>${'SMTWTFS'[dow]}</small></th>`;
   }
   h+=`<th>P</th><th>H</th><th>PL</th><th>UL</th><th>Blank</th><th></th></tr></thead><tbody>`;
   for(const s of db.staff){
@@ -422,10 +463,10 @@ function renderAtt(){
     for(let d=1;d<=D;d++){
       if(!r.active||d<r.st||d>r.en){h+='<td class="day off"></td>';continue}
       const code=db.att[s.id+'|'+ymd(y,m,d)]||'';
-      h+=`<td class="day ${code||'e'}" data-s="${s.id}" data-d="${d}">${code||'·'}</td>`;
+      h+=`<td class="day ${code||'e'} ${ymd(y,m,d)===tk?'tdy':''}" data-s="${s.id}" data-d="${d}">${code||'·'}</td>`;
     }
     h+=`<td>${c.P}</td><td>${c.H}</td><td>${c.PL}</td><td>${c.UL}</td><td>${c.unmarked}</td>
-        <td><button class="b" data-fill="${s.id}" title="Mark all blank days as Present">Fill blanks P</button></td></tr>`;
+        <td><button class="b" data-fill="${s.id}" title="Mark all blank days as Present">Fill P</button></td></tr>`;
   }
   h+='</tbody></table></div></div>';
   el.innerHTML=h;
@@ -509,6 +550,20 @@ document.addEventListener('click',e=>{
     return;
   }
   if(t.dataset.fin){finaliseMonth();return}
+  if(t.dataset.mark||t.dataset.markall){
+    const key=t.dataset.date||t.dataset.markall;
+    if(key!==todayStr()){syncDay();render();return} // the date changed while the page was open
+    if(isLocked(key.slice(0,7)))return;
+    if(t.dataset.mark){
+      const k=t.dataset.s+'|'+key;
+      if(db.att[k]===t.dataset.mark)delete db.att[k]; else db.att[k]=t.dataset.mark; // click again to clear
+    } else {
+      const d=+key.slice(8), save_=cur; cur=new Date(+key.slice(0,4),+key.slice(5,7)-1,1);
+      for(const s of db.staff){const r=range(s);if(r.active&&d>=r.st&&d<=r.en&&!db.att[s.id+'|'+key])db.att[s.id+'|'+key]='P'}
+      cur=save_;
+    }
+    save();renderAtt();return;
+  }
   if(t.classList.contains('day')&&!t.classList.contains('off')){
     const k=t.dataset.s+'|'+ymd(cur.getFullYear(),cur.getMonth(),+t.dataset.d);
     // part-month staff (joined/left mid-month) get no paid leave, so skip PL in the cycle
@@ -812,7 +867,7 @@ async function openSlip(id){
 $('#export').onclick=()=>{
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));
-  a.download=`attendance-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();
+  a.download=`attendance-backup-${todayStr()}.json`;a.click();
 };
 $('#import').onchange=e=>{
   const f=e.target.files[0]; if(!f)return;
@@ -967,6 +1022,19 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)bkCheck()});
 setInterval(bkCheck,15*60*1000);
+
+// Keep in step with the computer's date if the app is left open past midnight
+let seenDay=todayStr();
+function syncDay(){
+  const now=todayStr(); if(now===seenDay)return false;
+  // if the old current month was on screen, move on to the new one
+  if(mkey()===seenDay.slice(0,7))cur=new Date(+now.slice(0,4),+now.slice(5,7)-1,1);
+  seenDay=now; return true;
+}
+function checkDay(){if(syncDay())render()}
+setInterval(checkDay,30*1000);
+window.addEventListener('focus',checkDay);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDay()});
 navigator.storage&&navigator.storage.persist&&navigator.storage.persist();
 
 render();
