@@ -49,6 +49,7 @@
   th.dh{cursor:pointer;min-width:34px;padding:4px 0}
   th.dh:hover{background:#eef1fb}
   th.sun{color:var(--UL)}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c2230;color:#fff;padding:10px 16px;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.3);z-index:50;max-width:90vw}
   .thead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px;font-size:16px}
   .trow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
   .trow>b{min-width:180px}
@@ -870,6 +871,7 @@ $('#export').onclick=async()=>{
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));
   a.download=`attendance-backup-${todayStr()}.json`;a.click();
+  toast('Backup downloaded as '+a.download);
 };
 $('#import').onchange=e=>{
   const f=e.target.files[0]; if(!f)return;
@@ -943,6 +945,11 @@ function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('attendance
 async function idbGet(k){const d=await idb();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
 async function idbSet(k,v){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})}
 
+function toast(msg){
+  let t=$('#toast');
+  if(!t){t=document.createElement('div');t.id='toast';t.className='toast noprint';document.body.appendChild(t)}
+  t.textContent=msg;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>{t.hidden=true},6000);
+}
 function markBackup(where){
   db.settings.lastBackup=todayStr();
   db.settings.lastBackupAt=new Date().toISOString();
@@ -962,8 +969,10 @@ async function runBackup(gesture){
       if(p==='granted'){
         const fh=await dir.getFileHandle(name,{create:true});
         const w=await fh.createWritable();await w.write(text);await w.close();
-        await pruneBackups(dir);
-        markBackup('folder "'+dir.name+'"');return true;
+        await pruneBackups(dir).catch(()=>{}); // tidying old files must never make a saved backup look failed
+        markBackup('folder "'+dir.name+'"');
+        if(gesture)toast('Backup saved to the folder "'+dir.name+'" as '+name);
+        return true;
       }
       if(gesture)throw new Error('Folder access was not allowed. Click Back up now again and allow it, or choose the folder again in the Profile tab.');
     }catch(err){console.warn('Folder backup failed',err);if(gesture)alert('The backup was not saved. '+err.message)}
@@ -972,7 +981,7 @@ async function runBackup(gesture){
   if(gesture){
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click();
-    markBackup('downloaded to your Downloads folder');return true;
+    markBackup('downloaded to your Downloads folder');toast('Backup downloaded as '+name);return true;
   }
   return false;
 }
