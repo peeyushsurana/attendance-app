@@ -100,7 +100,7 @@
   <div class="month">
     <button class="b" id="prev">‹</button><span id="mlabel"></span><button class="b" id="next">›</button><span id="lockBadge" class="lockchip" style="min-width:0" hidden>🔒 Finalised</span>
   </div>
-  <button class="b" id="export" title="Download a backup of all data">Backup</button>
+  <button class="b" id="export" title="Back up all data now: saved to your chosen backup folder, or downloaded if none is chosen">Backup</button>
   <label class="b" title="Restore from a backup file">Restore<input type="file" id="import" accept=".json" hidden></label>
 </header>
 
@@ -864,7 +864,9 @@ async function openSlip(id){
   $('#slipPreview').innerHTML=list.map(s=>`<img src="${slipPages[s.id]}" alt="Salary slip ${esc(s.name)}" style="display:block;width:100%;max-width:640px;margin:0 auto 12px;border:1px solid var(--line);background:#fff">`).join('');
 }
 
-$('#export').onclick=()=>{
+$('#export').onclick=async()=>{
+  // With a backup folder chosen, this saves there only; otherwise it downloads the file
+  if(db.settings.backupFolder){await runBackup(true);if(tab==='profile')renderProfile();return}
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));
   a.download=`attendance-backup-${todayStr()}.json`;a.click();
@@ -951,8 +953,10 @@ function markBackup(where){
 async function runBackup(gesture){
   const name=`attendance-backup-${todayStr()}.json`, text=JSON.stringify(db,null,1);
   const dir=await idbGet('dir').catch(()=>null);
-  if(dir){
+  if(dir||db.settings.backupFolder){
+    // A folder has been chosen: save only there and never fall back to the Downloads folder
     try{
+      if(!dir)throw new Error('The backup folder is no longer linked in this browser. Choose it again in the Profile tab.');
       let p=await dir.queryPermission({mode:'readwrite'});
       if(p!=='granted'&&gesture)p=await dir.requestPermission({mode:'readwrite'});
       if(p==='granted'){
@@ -961,7 +965,9 @@ async function runBackup(gesture){
         await pruneBackups(dir);
         markBackup('folder "'+dir.name+'"');return true;
       }
-    }catch(err){console.warn('Folder backup failed',err)}
+      if(gesture)throw new Error('Folder access was not allowed. Click Back up now again and allow it, or choose the folder again in the Profile tab.');
+    }catch(err){console.warn('Folder backup failed',err);if(gesture)alert('The backup was not saved. '+err.message)}
+    return false;
   }
   if(gesture){
     const a=document.createElement('a');
